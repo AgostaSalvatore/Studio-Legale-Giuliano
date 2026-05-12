@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export default function ConsulenzaAI() {
@@ -9,6 +9,11 @@ export default function ConsulenzaAI() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const endOfMessagesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endOfMessagesRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,57 +56,75 @@ export default function ConsulenzaAI() {
   };
 
   const handleResoconto = () => {
-    // In un'app reale questo aprirebbe un mailto
-    const text = messages.map(m => `${m.role === 'user' ? 'Cliente' : 'AI'}: ${m.content}`).join('\\n');
+    const text = messages.map(m => `${m.role === 'user' ? 'Cliente' : 'AI'}: ${m.content}`).join('\\n\\n');
     window.location.href = `mailto:avvcvgiuliano@studiolegalegiuliano.it?subject=Resoconto Consulenza AI&body=${encodeURIComponent(text)}`;
   };
 
   return (
-    <div className="container" style={{ padding: '4rem 0', maxWidth: '800px' }}>
-      <h1 style={{ fontSize: '2.5rem', marginBottom: '1rem', textAlign: 'center' }}>Assistente AI Iniziale</h1>
-      <p style={{ color: 'var(--text-light)', marginBottom: '2rem', textAlign: 'center' }}>
-        Usa questa chat per descrivere preliminarmente il tuo problema. 
-        Al termine, potrai inviare un resoconto direttamente ai nostri avvocati per un'analisi più approfondita.
-      </p>
+    <div className="container animate-fade-in" style={{ padding: '4rem 0', maxWidth: '900px' }}>
+      <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
+        <h1 style={{ fontSize: '3rem', marginBottom: '1rem' }}>Assistente AI ✨</h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '1.1rem', maxWidth: '600px', margin: '0 auto' }}>
+          Usa questa chat per descrivere preliminarmente il tuo problema. 
+          Al termine, potrai inviare un resoconto direttamente ai nostri avvocati per un'analisi approfondita.
+        </p>
+      </div>
 
-      <div style={{ border: '1px solid #ccc', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '600px' }}>
+      <div className="card" style={{ padding: '0', display: 'flex', flexDirection: 'column', height: '600px', overflow: 'hidden' }}>
         
-        <div style={{ flex: 1, padding: '1rem', overflowY: 'auto', backgroundColor: '#f9f9f9', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {/* Chat Area */}
+        <div style={{ flex: 1, padding: '2rem', overflowY: 'auto', backgroundColor: 'var(--bg-color)', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {messages.map((msg, idx) => (
             <div key={idx} style={{ 
               alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-              backgroundColor: msg.role === 'user' ? 'var(--primary-color)' : '#e0e0e0',
-              color: msg.role === 'user' ? '#fff' : '#333',
-              padding: '0.8rem 1.2rem',
-              borderRadius: '16px',
-              maxWidth: '80%',
-              whiteSpace: 'pre-wrap'
+              backgroundColor: msg.role === 'user' ? 'var(--primary-color)' : 'var(--surface-color)',
+              color: msg.role === 'user' ? '#fff' : 'var(--text-main)',
+              padding: '1rem 1.5rem',
+              borderRadius: msg.role === 'user' ? '20px 20px 0 20px' : '20px 20px 20px 0',
+              maxWidth: '75%',
+              boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
+              border: msg.role === 'model' ? '1px solid var(--border-color)' : 'none',
+              whiteSpace: 'pre-wrap',
+              lineHeight: '1.6'
             }}>
               {msg.content}
             </div>
           ))}
           {loading && (
-            <div style={{ alignSelf: 'flex-start', backgroundColor: '#e0e0e0', padding: '0.8rem 1.2rem', borderRadius: '16px', color: '#333' }}>
-              Sto scrivendo...
+            <div style={{ 
+              alignSelf: 'flex-start', 
+              backgroundColor: 'var(--surface-color)', 
+              padding: '1rem 1.5rem', 
+              borderRadius: '20px 20px 20px 0', 
+              color: 'var(--text-muted)',
+              border: '1px solid var(--border-color)',
+              boxShadow: '0 4px 15px rgba(0,0,0,0.05)'
+            }}>
+              <span className="typing-dot">.</span><span className="typing-dot">.</span><span className="typing-dot">.</span>
             </div>
           )}
+          <div ref={endOfMessagesRef} />
         </div>
 
-        <form onSubmit={handleSend} style={{ display: 'flex', padding: '1rem', backgroundColor: '#fff', borderTop: '1px solid #ccc', gap: '0.5rem' }}>
+        {/* Input Area */}
+        <form onSubmit={handleSend} style={{ display: 'flex', padding: '1.5rem', backgroundColor: 'var(--surface-color)', borderTop: '1px solid var(--border-color)', gap: '1rem' }}>
           <input 
             type="text" 
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Scrivi il tuo messaggio qui..." 
-            style={{ flex: 1, padding: '0.8rem', borderRadius: '4px', border: '1px solid #ccc' }} 
+            style={{ flex: 1, padding: '1rem 1.5rem', borderRadius: '30px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', color: 'var(--text-main)', fontSize: '1rem', outline: 'none' }} 
+            disabled={loading}
           />
-          <button type="submit" disabled={loading} className="btn-primary" style={{ padding: '0.8rem 1.5rem' }}>Invia</button>
+          <button type="submit" disabled={loading || !input.trim()} className="btn-primary" style={{ padding: '0 2rem', borderRadius: '30px', margin: 0 }}>
+            Invia
+          </button>
         </form>
       </div>
 
-      <div style={{ marginTop: '2rem', textAlign: 'center' }}>
-        <button onClick={handleResoconto} className="btn-primary" style={{ backgroundColor: 'var(--primary-color)' }}>
-          Invia resoconto allo Studio
+      <div style={{ marginTop: '3rem', textAlign: 'center' }}>
+        <button onClick={handleResoconto} className="btn-primary" style={{ backgroundColor: 'var(--primary-light)', backgroundImage: 'none' }}>
+          📧 Invia resoconto allo Studio
         </button>
       </div>
     </div>
