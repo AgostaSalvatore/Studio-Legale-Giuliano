@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export default function ConsulenzaAI() {
   const [messages, setMessages] = useState<{role: 'user'|'model', content: string}[]>([
@@ -21,29 +22,38 @@ export default function ConsulenzaAI() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: newMessages }),
+      const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+      if (!apiKey) throw new Error("API Key mancante");
+
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+      
+      const history = newMessages.slice(0, -1).map((msg) => ({
+        role: msg.role === 'user' ? 'user' : 'model',
+        parts: [{ text: msg.content }],
+      }));
+      
+      const chat = model.startChat({
+        history,
+        systemInstruction: "Sei un assistente AI dello Studio Legale Giuliano. Il tuo scopo è rispondere a domande semplici di natura legale per indirizzare il cliente, e raccogliere informazioni per preparare un resoconto per gli avvocati. Mantieni un tono professionale, empatico e rassicurante. Avvisa sempre che le tue risposte non sostituiscono una consulenza legale formale.",
       });
 
-      const data = await response.json();
-      
-      if (response.ok) {
-        setMessages(prev => [...prev, { role: 'model', content: data.message }]);
-      } else {
-        setMessages(prev => [...prev, { role: 'model', content: 'Mi dispiace, si è verificato un errore di connessione. Riprovi più tardi.' }]);
-      }
+      const result = await chat.sendMessage(input);
+      const responseText = result.response.text();
+
+      setMessages(prev => [...prev, { role: 'model', content: responseText }]);
     } catch (error) {
-      setMessages(prev => [...prev, { role: 'model', content: 'Errore di comunicazione col server.' }]);
+      console.error(error);
+      setMessages(prev => [...prev, { role: 'model', content: 'Errore di comunicazione col server AI.' }]);
     } finally {
       setLoading(false);
     }
   };
 
   const handleResoconto = () => {
-    // In un'app reale questo invierebbe l'intero array `messages` via email allo studio
-    alert("Funzionalità in fase di sviluppo: Il riassunto della conversazione e i documenti verranno inviati allo studio.");
+    // In un'app reale questo aprirebbe un mailto
+    const text = messages.map(m => `${m.role === 'user' ? 'Cliente' : 'AI'}: ${m.content}`).join('\\n');
+    window.location.href = `mailto:avvcvgiuliano@studiolegalegiuliano.it?subject=Resoconto Consulenza AI&body=${encodeURIComponent(text)}`;
   };
 
   return (
@@ -64,7 +74,8 @@ export default function ConsulenzaAI() {
               color: msg.role === 'user' ? '#fff' : '#333',
               padding: '0.8rem 1.2rem',
               borderRadius: '16px',
-              maxWidth: '80%'
+              maxWidth: '80%',
+              whiteSpace: 'pre-wrap'
             }}>
               {msg.content}
             </div>
